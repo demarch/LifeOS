@@ -136,3 +136,45 @@ describe('GET /api/budgets/categories', () => {
     expect(json).toEqual([]);
   });
 });
+
+describe('POST /api/budgets/categories', () => {
+  it('creates a category with valid payload', async () => {
+    const { POST } = await import('@/app/api/budgets/categories/route');
+    const res = await POST(req('POST', {
+      name: 'Pets', kind: 'expense', color: '#abcdef', icon: '🐶', carryover: 0, sortOrder: 110,
+    }));
+    expect(res.status).toBe(201);
+    const json = await res.json();
+    expect(json).toMatchObject({
+      name: 'Pets', kind: 'expense', color: '#abcdef', icon: '🐶', carryover: 0, isArchived: 0,
+    });
+    expect(json.id).toBeTruthy();
+  });
+
+  it('rejects empty name with 400', async () => {
+    const { POST } = await import('@/app/api/budgets/categories/route');
+    const res = await POST(req('POST', { name: '   ', kind: 'expense', color: '#000000', icon: '🐶' }));
+    expect(res.status).toBe(400);
+  });
+
+  it('rejects invalid kind with 400', async () => {
+    const { POST } = await import('@/app/api/budgets/categories/route');
+    const res = await POST(req('POST', { name: 'X', kind: 'savings', color: '#000000', icon: '🐶' }));
+    expect(res.status).toBe(400);
+  });
+
+  it('rejects bad color with 400', async () => {
+    const { POST } = await import('@/app/api/budgets/categories/route');
+    const res = await POST(req('POST', { name: 'X', kind: 'expense', color: 'red', icon: '🐶' }));
+    expect(res.status).toBe(400);
+  });
+
+  it('rejects duplicate case-variant name with 400 "Nome já existe"', async () => {
+    seedCat({ id: 'p', name: 'Pets' });
+    const { POST } = await import('@/app/api/budgets/categories/route');
+    const res = await POST(req('POST', { name: 'pets', kind: 'expense', color: '#000000', icon: '🐶' }));
+    expect(res.status).toBe(400);
+    const json = await res.json();
+    expect(json.error).toBe('Nome já existe');
+  });
+});
