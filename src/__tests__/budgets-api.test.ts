@@ -307,3 +307,53 @@ describe('POST /api/budgets/limits', () => {
     expect(res.status).toBe(400);
   });
 });
+
+describe('POST /api/budgets/limits/copy', () => {
+  it('copies all limits from fromMonthKey to toMonthKey', async () => {
+    seedCat({ id: 'a' });
+    seedCat({ id: 'b', name: 'Mercado', sort_order: 20 });
+    seedLimit({ id: 'l1', category_id: 'a', month_key: '2026-04', amount: 100 });
+    seedLimit({ id: 'l2', category_id: 'b', month_key: '2026-04', amount: 500 });
+    const { POST } = await import('@/app/api/budgets/limits/copy/route');
+    const res = await POST(req('POST', { fromMonthKey: '2026-04', toMonthKey: '2026-05' }));
+    expect(res.status).toBe(200);
+    const json = await res.json();
+    expect(json).toMatchObject({ copied: 2, skipped: 0 });
+    const rows = getSqlite()
+      .prepare('SELECT category_id, amount FROM budget_limits WHERE month_key = ? ORDER BY category_id')
+      .all('2026-05');
+    expect(rows).toEqual([
+      { category_id: 'a', amount: 100 },
+      { category_id: 'b', amount: 500 },
+    ]);
+  });
+
+  it('skips categories that already have a limit in toMonthKey', async () => {
+    seedCat({ id: 'a' });
+    seedCat({ id: 'b', name: 'Mercado', sort_order: 20 });
+    seedLimit({ id: 'l1', category_id: 'a', month_key: '2026-04', amount: 100 });
+    seedLimit({ id: 'l2', category_id: 'b', month_key: '2026-04', amount: 500 });
+    seedLimit({ id: 'l3', category_id: 'a', month_key: '2026-05', amount: 999 });
+    const { POST } = await import('@/app/api/budgets/limits/copy/route');
+    const res = await POST(req('POST', { fromMonthKey: '2026-04', toMonthKey: '2026-05' }));
+    const json = await res.json();
+    expect(json).toMatchObject({ copied: 1, skipped: 1 });
+    const aAmount = (getSqlite()
+      .prepare('SELECT amount FROM budget_limits WHERE category_id = ? AND month_key = ?')
+      .get('a', '2026-05') as { amount: number }).amount;
+    expect(aAmount).toBe(999);
+  });
+
+  it('returns 400 on malformed month keys', async () => {
+    const { POST } = await import('@/app/api/budgets/limits/copy/route');
+    const res = await POST(req('POST', { fromMonthKey: '04-2026', toMonthKey: '2026-05' }));
+    expect(res.status).toBe(400);
+  });
+
+  it('returns copied=0 when fromMonth has no limits', async () => {
+    const { POST } = await import('@/app/api/budgets/limits/copy/route');
+    const res = await POST(req('POST', { fromMonthKey: '2026-04', toMonthKey: '2026-05' }));
+    const json = await res.json();
+    expect(json).toMatchObject({ copied: 0, skipped: 0 });
+  });
+});
