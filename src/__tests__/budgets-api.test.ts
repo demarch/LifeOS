@@ -178,3 +178,65 @@ describe('POST /api/budgets/categories', () => {
     expect(json.error).toBe('Nome já existe');
   });
 });
+
+describe('PATCH /api/budgets/categories/[id]', () => {
+  it('updates name and color', async () => {
+    seedCat();
+    const { PATCH } = await import('@/app/api/budgets/categories/[id]/route');
+    const res = await PATCH(req('PATCH', { name: 'Casa', color: '#000000' }), {
+      params: { id: 'c_default' },
+    });
+    expect(res.status).toBe(200);
+    const json = await res.json();
+    expect(json).toMatchObject({ id: 'c_default', name: 'Casa', color: '#000000' });
+  });
+
+  it('flips isArchived', async () => {
+    seedCat();
+    const { PATCH } = await import('@/app/api/budgets/categories/[id]/route');
+    const res = await PATCH(req('PATCH', { isArchived: 1 }), { params: { id: 'c_default' } });
+    const json = await res.json();
+    expect(json.isArchived).toBe(1);
+  });
+
+  it('returns 404 when id unknown', async () => {
+    const { PATCH } = await import('@/app/api/budgets/categories/[id]/route');
+    const res = await PATCH(req('PATCH', { name: 'X' }), { params: { id: 'ghost' } });
+    expect(res.status).toBe(404);
+  });
+
+  it('rejects bad color even on PATCH', async () => {
+    seedCat();
+    const { PATCH } = await import('@/app/api/budgets/categories/[id]/route');
+    const res = await PATCH(req('PATCH', { color: 'red' }), { params: { id: 'c_default' } });
+    expect(res.status).toBe(400);
+  });
+});
+
+describe('DELETE /api/budgets/categories/[id]', () => {
+  it('deletes a category with no refs', async () => {
+    seedCat();
+    const { DELETE } = await import('@/app/api/budgets/categories/[id]/route');
+    const res = await DELETE(req('DELETE'), { params: { id: 'c_default' } });
+    expect(res.status).toBe(200);
+    const count = (getSqlite().prepare('SELECT COUNT(*) c FROM budget_categories').get() as { c: number }).c;
+    expect(count).toBe(0);
+  });
+
+  it('returns 409 with refs payload when entries reference the category', async () => {
+    seedCat();
+    seedEntry({ category_id: 'c_default' });
+    const { DELETE } = await import('@/app/api/budgets/categories/[id]/route');
+    const res = await DELETE(req('DELETE'), { params: { id: 'c_default' } });
+    expect(res.status).toBe(409);
+    const json = await res.json();
+    expect(json.error).toMatch(/uso|use|refs/i);
+    expect(json.refs).toBe(1);
+  });
+
+  it('returns 404 when id unknown', async () => {
+    const { DELETE } = await import('@/app/api/budgets/categories/[id]/route');
+    const res = await DELETE(req('DELETE'), { params: { id: 'ghost' } });
+    expect(res.status).toBe(404);
+  });
+});
