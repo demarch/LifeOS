@@ -240,3 +240,70 @@ describe('DELETE /api/budgets/categories/[id]', () => {
     expect(res.status).toBe(404);
   });
 });
+
+describe('GET /api/budgets/limits', () => {
+  it('returns limits filtered by monthKey', async () => {
+    seedCat();
+    seedLimit({ id: 'lA', month_key: '2026-05', amount: 100 });
+    seedLimit({ id: 'lB', month_key: '2026-04', amount: 999 });
+    const { GET } = await import('@/app/api/budgets/limits/route');
+    const url = new URL('http://test/api/budgets/limits?monthKey=2026-05');
+    const res = await GET(new Request(url));
+    expect(res.status).toBe(200);
+    const json = await res.json();
+    expect(json).toHaveLength(1);
+    expect(json[0]).toMatchObject({ id: 'lA', amount: 100, monthKey: '2026-05' });
+  });
+
+  it('returns 400 when monthKey missing or malformed', async () => {
+    const { GET } = await import('@/app/api/budgets/limits/route');
+    expect((await GET(new Request('http://test/api/budgets/limits'))).status).toBe(400);
+    expect((await GET(new Request('http://test/api/budgets/limits?monthKey=2026-5'))).status).toBe(400);
+  });
+});
+
+describe('POST /api/budgets/limits', () => {
+  it('inserts a new limit', async () => {
+    seedCat();
+    const { POST } = await import('@/app/api/budgets/limits/route');
+    const res = await POST(req('POST', { categoryId: 'c_default', monthKey: '2026-05', amount: 250 }));
+    expect(res.status).toBe(201);
+    const json = await res.json();
+    expect(json).toMatchObject({ categoryId: 'c_default', monthKey: '2026-05', amount: 250 });
+    expect(json.id).toBeTruthy();
+  });
+
+  it('upserts existing (categoryId, monthKey) — same row, new amount', async () => {
+    seedCat();
+    seedLimit({ id: 'lExisting', month_key: '2026-05', amount: 100 });
+    const { POST } = await import('@/app/api/budgets/limits/route');
+    const res = await POST(req('POST', { categoryId: 'c_default', monthKey: '2026-05', amount: 777 }));
+    expect(res.status).toBe(200);
+    const json = await res.json();
+    expect(json.amount).toBe(777);
+    const count = (getSqlite()
+      .prepare('SELECT COUNT(*) c FROM budget_limits WHERE category_id = ? AND month_key = ?')
+      .get('c_default', '2026-05') as { c: number }).c;
+    expect(count).toBe(1);
+  });
+
+  it('rejects negative amount with 400', async () => {
+    seedCat();
+    const { POST } = await import('@/app/api/budgets/limits/route');
+    const res = await POST(req('POST', { categoryId: 'c_default', monthKey: '2026-05', amount: -1 }));
+    expect(res.status).toBe(400);
+  });
+
+  it('rejects malformed monthKey with 400', async () => {
+    seedCat();
+    const { POST } = await import('@/app/api/budgets/limits/route');
+    const res = await POST(req('POST', { categoryId: 'c_default', monthKey: '2026/05', amount: 10 }));
+    expect(res.status).toBe(400);
+  });
+
+  it('rejects unknown categoryId with 400', async () => {
+    const { POST } = await import('@/app/api/budgets/limits/route');
+    const res = await POST(req('POST', { categoryId: 'ghost', monthKey: '2026-05', amount: 10 }));
+    expect(res.status).toBe(400);
+  });
+});
