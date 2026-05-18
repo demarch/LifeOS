@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/db/client';
-import { cashFlowEntries, cashFlowMonths } from '@/db/schema';
+import { cashFlowEntries, cashFlowMonths, budgetCategories } from '@/db/schema';
 import { eq } from 'drizzle-orm';
 
 interface Ctx { params: { id: string } }
@@ -15,6 +15,7 @@ export async function PATCH(request: Request, ctx: Ctx): Promise<Response> {
     note?: string | null;
     entrada?: number;
     saida?: number;
+    categoryId?: string | null;
   };
   try {
     body = await request.json();
@@ -32,6 +33,21 @@ export async function PATCH(request: Request, ctx: Ctx): Promise<Response> {
   if (body.note === null || typeof body.note === 'string') patch.note = body.note;
   if (typeof body.entrada === 'number') patch.entrada = body.entrada;
   if (typeof body.saida === 'number') patch.saida = body.saida;
+  if ('categoryId' in body) {
+    if (body.categoryId === null) {
+      patch.categoryId = null;
+    } else if (typeof body.categoryId === 'string') {
+      const cat = db.select().from(budgetCategories).where(eq(budgetCategories.id, body.categoryId)).get();
+      if (!cat) return NextResponse.json({ error: 'categoryId unknown' }, { status: 400 });
+      patch.categoryId = body.categoryId;
+    } else {
+      return NextResponse.json({ error: 'categoryId must be string or null' }, { status: 400 });
+    }
+  }
+
+  if (Object.keys(patch).length === 0) {
+    return NextResponse.json(existing);
+  }
 
   db.update(cashFlowEntries).set(patch).where(eq(cashFlowEntries.id, ctx.params.id)).run();
   db.update(cashFlowMonths)

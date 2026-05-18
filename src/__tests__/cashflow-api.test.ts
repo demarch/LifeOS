@@ -25,6 +25,8 @@ const clearAll = () => {
   const sq = getSqlite();
   sq.exec('DELETE FROM cash_flow_entries;');
   sq.exec('DELETE FROM cash_flow_months;');
+  sq.exec('DELETE FROM budget_limits;');
+  sq.exec('DELETE FROM budget_categories;');
   sq.exec('DELETE FROM subscriptions;');
   sq.exec('DELETE FROM bills;');
   sq.exec('DELETE FROM transactions;');
@@ -427,5 +429,67 @@ describe('DELETE /api/cashflow/entries/[id]', () => {
       params: { id: 'ghost' },
     });
     expect(res.status).toBe(404);
+  });
+});
+
+const seedCategory = (id: string) => {
+  getSqlite()
+    .prepare(
+      `INSERT INTO budget_categories
+       (id,name,kind,color,icon,carryover,sort_order,is_archived,created_at)
+       VALUES (?, ?, 'expense', '#34d399', '🛒', 0, 0, 0, 0)`,
+    )
+    .run(id, `Cat-${id}`);
+};
+
+describe('PATCH /api/cashflow/entries/[id] — categoryId', () => {
+  it('sets categoryId to a known id', async () => {
+    seedMonth();
+    seedEntry({ id: 'e1' });
+    seedCategory('cat_x');
+    const { PATCH } = await import('@/app/api/cashflow/entries/[id]/route');
+    const res = await PATCH(
+      new Request('http://test', {
+        method: 'PATCH',
+        body: JSON.stringify({ categoryId: 'cat_x' }),
+        headers: { 'Content-Type': 'application/json' },
+      }),
+      { params: { id: 'e1' } },
+    );
+    expect(res.status).toBe(200);
+    expect((await res.json()).categoryId).toBe('cat_x');
+  });
+
+  it('clears categoryId when null', async () => {
+    seedMonth();
+    seedEntry({ id: 'e1' });
+    seedCategory('cat_x');
+    getSqlite().prepare(`UPDATE cash_flow_entries SET category_id = 'cat_x' WHERE id = 'e1'`).run();
+    const { PATCH } = await import('@/app/api/cashflow/entries/[id]/route');
+    const res = await PATCH(
+      new Request('http://test', {
+        method: 'PATCH',
+        body: JSON.stringify({ categoryId: null }),
+        headers: { 'Content-Type': 'application/json' },
+      }),
+      { params: { id: 'e1' } },
+    );
+    expect(res.status).toBe(200);
+    expect((await res.json()).categoryId).toBeNull();
+  });
+
+  it('rejects unknown categoryId with 400', async () => {
+    seedMonth();
+    seedEntry({ id: 'e1' });
+    const { PATCH } = await import('@/app/api/cashflow/entries/[id]/route');
+    const res = await PATCH(
+      new Request('http://test', {
+        method: 'PATCH',
+        body: JSON.stringify({ categoryId: 'ghost' }),
+        headers: { 'Content-Type': 'application/json' },
+      }),
+      { params: { id: 'e1' } },
+    );
+    expect(res.status).toBe(400);
   });
 });

@@ -1,5 +1,5 @@
 'use client';
-import { useMemo, useState, useTransition } from 'react';
+import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import { Icon } from '@/components/atoms/icon';
 import { showToast } from '@/lib/toast';
 import {
@@ -8,7 +8,8 @@ import {
   planVsReal as computePlanVsReal,
   type ComputedEntry,
 } from '@/lib/cashflow';
-import type { CashFlowMonth, CashFlowEntry, Transaction } from '@/db/schema';
+import type { CashFlowMonth, CashFlowEntry, Transaction, BudgetCategory, BudgetLimit } from '@/db/schema';
+import { computeBudgetMonth, type BudgetMonth } from '@/lib/budgets';
 import { GlobalKpis } from './global-kpis';
 import { MonthTabs } from './month-tabs';
 import { MonthSummaryStrip } from './month-summary';
@@ -16,15 +17,29 @@ import { EntriesTable } from './entries-table';
 import { EvolutionChart } from './evolution-chart';
 import { ComparisonChart } from './comparison-chart';
 import { AddMonthDialog } from './add-month-dialog';
+import { BudgetLane } from './budget-lane';
 
 interface CashFlowShellProps {
   initialMonths: CashFlowMonth[];
   initialEntries: CashFlowEntry[];
   realTransactions: Transaction[];
   initialMonthId?: string | null;
+  initialBudgets: BudgetMonth | null;
+  initialPrevBudget: BudgetMonth | null;
+  budgetCategories: BudgetCategory[];
+  budgetLimits: BudgetLimit[];
 }
 
-export function CashFlowShell({ initialMonths, initialEntries, realTransactions, initialMonthId }: CashFlowShellProps) {
+export function CashFlowShell({
+  initialMonths,
+  initialEntries,
+  realTransactions,
+  initialMonthId,
+  initialBudgets,
+  initialPrevBudget,
+  budgetCategories,
+  budgetLimits,
+}: CashFlowShellProps) {
   const [months, setMonths]   = useState<CashFlowMonth[]>(initialMonths);
   const [entries, setEntries] = useState<CashFlowEntry[]>(initialEntries);
   const [currentId, setCurrentId] = useState<string | null>(initialMonthId ?? initialMonths[0]?.id ?? null);
@@ -65,6 +80,44 @@ export function CashFlowShell({ initialMonths, initialEntries, realTransactions,
     () => computePlanVsReal(computed, currentRealTx),
     [computed, currentRealTx],
   );
+
+  const budgets = useMemo<BudgetMonth | null>(() => {
+    if (!currentMonth || budgetCategories.length === 0) return initialBudgets;
+    return computeBudgetMonth(currentMonth.key, {
+      categories: budgetCategories,
+      limits: budgetLimits,
+      entries: currentEntries,
+      transactions: currentRealTx,
+      prevMonth: initialPrevBudget ?? undefined,
+    });
+  }, [currentMonth, currentEntries, currentRealTx, budgetCategories, budgetLimits, initialBudgets, initialPrevBudget]);
+
+  const lastStatusRef = useRef<Map<string, 'ok' | 'warning' | 'over'>>(new Map());
+  const sessionMonthRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!budgets || !currentMonth) return;
+
+    if (sessionMonthRef.current !== currentMonth.id) {
+      sessionMonthRef.current = currentMonth.id;
+      const seed = new Map<string, 'ok' | 'warning' | 'over'>();
+      for (const r of [...budgets.expense, ...budgets.income]) seed.set(r.catId, r.status);
+      lastStatusRef.current = seed;
+      return;
+    }
+
+    const RANK = { ok: 0, warning: 1, over: 2 } as const;
+    for (const r of [...budgets.expense, ...budgets.income]) {
+      const prev = lastStatusRef.current.get(r.catId) ?? 'ok';
+      if (RANK[r.status] > RANK[prev]) {
+        const msg = r.kind === 'expense'
+          ? (r.status === 'over' ? `${r.name} estourou o orçamento` : `${r.name} atingiu 80%`)
+          : (r.status === 'over' ? `${r.name} abaixo da meta` : `${r.name} próximo do mínimo`);
+        showToast(msg, r.status === 'over' ? 'error' : 'info');
+      }
+      lastStatusRef.current.set(r.catId, r.status);
+    }
+  }, [budgets, currentMonth]);
 
   const globalAgg = useMemo(() => {
     let entradas = 0;
@@ -187,8 +240,8 @@ export function CashFlowShell({ initialMonths, initialEntries, realTransactions,
 
   const patchEntry = async (
     entryId: string,
-    field: 'day' | 'description' | 'entrada' | 'saida',
-    value: string | number,
+    field: 'day' | 'description' | 'entrada' | 'saida' | 'categoryId',
+    value: string | number | null,
   ) => {
     const before = entries.find(e => e.id === entryId);
     if (!before) return;
@@ -264,7 +317,8 @@ export function CashFlowShell({ initialMonths, initialEntries, realTransactions,
         </div>
       </div>
 
-      <div className="card card-no-pad">
+      <div className="fluxo-split">
+        <div className="fluxo-main card card-no-pad">
         <MonthTabs
           months={months}
           currentId={currentId}
@@ -288,6 +342,7 @@ export function CashFlowShell({ initialMonths, initialEntries, realTransactions,
             <EntriesTable
               entries={computed}
               planVsReal={planVsRealRows}
+              categories={budgetCategories}
               onPatch={patchEntry}
               onDelete={deleteEntry}
               onAddRow={addEntry}
@@ -298,6 +353,8 @@ export function CashFlowShell({ initialMonths, initialEntries, realTransactions,
             </div>
           </>
         )}
+        </div>
+        <BudgetLane budgets={budgets} />
       </div>
 
       {dialogOpen && <AddMonthDialog onConfirm={addMonth} onCancel={() => setDialogOpen(false)} />}
