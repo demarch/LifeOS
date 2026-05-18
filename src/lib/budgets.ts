@@ -144,4 +144,33 @@ export function computeBudgetMonth(monthKey: string, input: ComputeBudgetInput):
   };
 }
 
+function daysBetween(aIso: string, bIso: string): number {
+  const a = new Date(aIso + 'T12:00:00');
+  const b = new Date(bIso + 'T12:00:00');
+  return Math.abs((a.getTime() - b.getTime()) / 86_400_000);
+}
+
+export function matchBillSubEntries(
+  entries: CashFlowEntry[],
+  transactions: Transaction[],
+): Map<string, string> {
+  const consumed = new Set<string>();
+  const out = new Map<string, string>();
+  for (const e of entries) {
+    if (e.source !== 'bill' && e.source !== 'subscription') continue;
+    if (e.saida <= 0) continue;
+    for (const t of transactions) {
+      if (consumed.has(t.id)) continue;
+      if (t.amount >= 0 || t.type === 'transfer') continue;
+      if (daysBetween(t.date, e.date) > 5) continue;
+      const diff = Math.abs(Math.abs(t.amount) - e.saida) / e.saida;
+      if (diff > 0.10) continue;
+      out.set(e.id, t.id);
+      consumed.add(t.id);
+      break;
+    }
+  }
+  return out;
+}
+
 export { resolveCategoryIdSeed as resolveCategoryId };
