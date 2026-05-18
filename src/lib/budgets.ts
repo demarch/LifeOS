@@ -150,6 +150,17 @@ function daysBetween(aIso: string, bIso: string): number {
   return Math.abs((a.getTime() - b.getTime()) / 86_400_000);
 }
 
+export function classifyManualEntry(entry: CashFlowEntry, today: Date): 'past' | 'future' {
+  if (entry.source !== 'manual') return 'future';
+  const todayKey = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+  return entry.date < todayKey ? 'past' : 'future';
+}
+
+export function computeCarryIn(prevRow: BudgetRow | undefined): number {
+  if (!prevRow) return 0;
+  return Math.max(0, (prevRow.limit + prevRow.carryIn) - prevRow.total);
+}
+
 export function matchBillSubEntries(
   entries: CashFlowEntry[],
   transactions: Transaction[],

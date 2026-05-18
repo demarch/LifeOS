@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import type { CashFlowEntry, Transaction } from '@/db/schema';
-import { matchBillSubEntries } from '@/lib/budgets';
+import { matchBillSubEntries, classifyManualEntry, computeCarryIn, type BudgetRow } from '@/lib/budgets';
 
 const entry = (over: Partial<CashFlowEntry> = {}): CashFlowEntry => ({
   id: 'e1', monthId: 'm1', day: 10, date: '2026-05-10',
@@ -69,5 +69,57 @@ describe('matchBillSubEntries', () => {
     );
     expect(map.get('eA')).toBe('t1');
     expect(map.get('eB')).toBeUndefined();
+  });
+});
+
+describe('classifyManualEntry', () => {
+  it('returns past when entry.date < today (manual source)', () => {
+    expect(classifyManualEntry(
+      entry({ source: 'manual', date: '2026-05-05' }),
+      new Date('2026-05-10'),
+    )).toBe('past');
+  });
+
+  it('returns future when entry.date >= today', () => {
+    expect(classifyManualEntry(
+      entry({ source: 'manual', date: '2026-05-15' }),
+      new Date('2026-05-10'),
+    )).toBe('future');
+  });
+
+  it('bills/subs always return future (reconciliation handles them)', () => {
+    expect(classifyManualEntry(
+      entry({ source: 'bill', date: '2026-05-01' }),
+      new Date('2026-05-10'),
+    )).toBe('future');
+    expect(classifyManualEntry(
+      entry({ source: 'subscription', date: '2026-05-01' }),
+      new Date('2026-05-10'),
+    )).toBe('future');
+  });
+});
+
+const row = (over: Partial<BudgetRow> = {}): BudgetRow => ({
+  catId: 'cat_x', name: 'X', color: '', icon: '',
+  kind: 'expense', limit: 1000, carryIn: 0,
+  realSpent: 0, plannedFuture: 0, total: 0, pct: 0, status: 'ok',
+  ...over,
+});
+
+describe('computeCarryIn', () => {
+  it('returns clamped surplus when prev row underspent', () => {
+    expect(computeCarryIn(row({ limit: 1000, total: 300 }))).toBe(700);
+  });
+
+  it('clamps deficit to 0 (never propagates negative)', () => {
+    expect(computeCarryIn(row({ limit: 1000, total: 1500 }))).toBe(0);
+  });
+
+  it('returns 0 when prev row undefined', () => {
+    expect(computeCarryIn(undefined)).toBe(0);
+  });
+
+  it('includes prev carryIn in the surplus base (chains within depth-1)', () => {
+    expect(computeCarryIn(row({ limit: 1000, carryIn: 200, total: 800 }))).toBe(400);
   });
 });
