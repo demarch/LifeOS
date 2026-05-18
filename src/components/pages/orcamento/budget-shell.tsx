@@ -2,6 +2,7 @@
 import { useMemo, useState } from 'react';
 import type { BudgetCategory, BudgetLimit } from '@/db/schema';
 import { CategoryList } from './category-list';
+import { CategoryFormDialog } from './category-form-dialog';
 
 type Tab = 'expense' | 'income' | 'archived';
 
@@ -22,6 +23,7 @@ export function BudgetShell({
   const [limits,     setLimits]     = useState<BudgetLimit[]>(initialLimits);
   const [monthKey,   setMonthKey]   = useState(initialMonthKey);
   const [tab,        setTab]        = useState<Tab>('expense');
+  const [newOpen,    setNewOpen]    = useState(false);
 
   const limitByCat = useMemo(() => {
     const m: Record<string, BudgetLimit> = {};
@@ -53,6 +55,7 @@ export function BudgetShell({
           <select value={monthKey} onChange={e => setMonthKey(e.target.value)}>
             {months.map(k => <option key={k} value={k}>{k}</option>)}
           </select>
+          <button className="btn" onClick={() => setNewOpen(true)}>+ Nova categoria</button>
         </div>
       </div>
 
@@ -62,6 +65,12 @@ export function BudgetShell({
         monthKey={monthKey}
         onCategoriesChange={setCategories}
         onLimitsChange={setLimits}
+      />
+
+      <CategoryFormDialog
+        open={newOpen}
+        onClose={() => setNewOpen(false)}
+        onCreated={cat => setCategories(prev => [...prev, cat])}
       />
     </>
   );
