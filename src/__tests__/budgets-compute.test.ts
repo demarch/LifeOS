@@ -141,7 +141,7 @@ describe('computeBudgetMonth — expense', () => {
     expect(out.expense[0].status).toBe('ok');
   });
 
-  it('Slice 3 — carryIn always 0 (carryover deferred to Slice 4)', () => {
+  it('opts in to carryIn when carryover=1 and prevMonth provided', () => {
     const prevMonth = {
       monthKey: '2026-04',
       expense: [{
@@ -159,7 +159,55 @@ describe('computeBudgetMonth — expense', () => {
       prevMonth,
       today: new Date('2026-05-31'),
     });
+    expect(out.expense[0].carryIn).toBe(800);
+  });
+
+  it('skips carryIn when category.carryover=0 even with prevMonth', () => {
+    const prevMonth = {
+      monthKey: '2026-04',
+      expense: [{
+        catId: 'cat_mercado', name: 'Mercado', color: '', icon: '',
+        kind: 'expense' as const, limit: 1000, carryIn: 0,
+        realSpent: 200, plannedFuture: 0, total: 200, pct: 0.2, status: 'ok' as const,
+      }],
+      income: [],
+    };
+    const out = computeBudgetMonth('2026-05', {
+      categories: [cat({ carryover: 0 })],
+      limits: [lim()],
+      entries: [],
+      transactions: [],
+      prevMonth,
+      today: new Date('2026-05-31'),
+    });
     expect(out.expense[0].carryIn).toBe(0);
+  });
+
+  it('matched bill entry counts as real (not double-counted with tx)', () => {
+    const out = computeBudgetMonth('2026-05', {
+      categories: [cat({ id: 'cat_moradia', name: 'Moradia' })],
+      limits: [lim({ categoryId: 'cat_moradia', amount: 2000 })],
+      entries: [entry({ id: 'e1', source: 'bill', sourceRefId: 'b1',
+                         saida: 1000, date: '2026-05-10', categoryId: 'cat_moradia' })],
+      transactions: [tx({ id: 't1', amount: -990, date: '2026-05-12' })],
+      today: new Date('2026-05-31'),
+    });
+    expect(out.expense[0].realSpent).toBe(990);
+    expect(out.expense[0].plannedFuture).toBe(0);
+    expect(out.expense[0].total).toBe(990);
+  });
+
+  it('unmatched bill entry stays in plannedFuture (no double count)', () => {
+    const out = computeBudgetMonth('2026-05', {
+      categories: [cat({ id: 'cat_moradia', name: 'Moradia' })],
+      limits: [lim({ categoryId: 'cat_moradia', amount: 2000 })],
+      entries: [entry({ id: 'e1', source: 'bill', sourceRefId: 'b1',
+                         saida: 1000, date: '2026-05-20', categoryId: 'cat_moradia' })],
+      transactions: [],
+      today: new Date('2026-05-15'),
+    });
+    expect(out.expense[0].plannedFuture).toBe(1000);
+    expect(out.expense[0].realSpent).toBe(0);
   });
 });
 

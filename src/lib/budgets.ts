@@ -85,12 +85,22 @@ export function computeBudgetMonth(monthKey: string, input: ComputeBudgetInput):
   const monthTx = input.transactions.filter(t => t.date.startsWith(monthKey) && t.type !== 'transfer');
   const monthEntries = input.entries.filter(e => e.date.startsWith(monthKey));
 
+  const matched = matchBillSubEntries(monthEntries, monthTx);
+  const matchedEntryByTxId = new Map<string, CashFlowEntry>();
+  for (const [entryId, txId] of matched) {
+    const e = monthEntries.find(x => x.id === entryId);
+    if (e) matchedEntryByTxId.set(txId, e);
+  }
+
   const rows = input.categories
     .filter(c => c.isArchived === 0)
     .map<BudgetRow>(cat => {
       const kind: 'expense' | 'income' = cat.kind === 'income' ? 'income' : 'expense';
       const limit = resolveLimit(cat.id, monthKey, input.limits);
-      const carryIn = 0;
+      const prevRow = cat.carryover === 1
+        ? input.prevMonth?.[kind].find(r => r.catId === cat.id)
+        : undefined;
+      const carryIn = computeCarryIn(prevRow);
 
       let realSpent = 0;
       let plannedFuture = 0;
@@ -98,22 +108,28 @@ export function computeBudgetMonth(monthKey: string, input: ComputeBudgetInput):
       if (kind === 'expense') {
         for (const t of monthTx) {
           if (t.amount >= 0) continue;
-          const effId = effectiveCategoryId(t, { categories: input.categories });
+          const me = matchedEntryByTxId.get(t.id);
+          const effId = effectiveCategoryId(t, { categories: input.categories, matchedEntry: me });
           if (effId === cat.id) realSpent += Math.abs(t.amount);
         }
         for (const e of monthEntries) {
           if (e.categoryId !== cat.id) continue;
-          if (e.date >= todayKey) plannedFuture += e.saida;
+          if (matched.has(e.id)) continue;
+          if (classifyManualEntry(e, today) === 'past') continue;
+          plannedFuture += e.saida;
         }
       } else {
         for (const t of monthTx) {
           if (t.amount <= 0) continue;
-          const effId = effectiveCategoryId(t, { categories: input.categories });
+          const me = matchedEntryByTxId.get(t.id);
+          const effId = effectiveCategoryId(t, { categories: input.categories, matchedEntry: me });
           if (effId === cat.id) realSpent += t.amount;
         }
         for (const e of monthEntries) {
           if (e.categoryId !== cat.id) continue;
-          if (e.date >= todayKey) plannedFuture += e.entrada;
+          if (matched.has(e.id)) continue;
+          if (classifyManualEntry(e, today) === 'past') continue;
+          plannedFuture += e.entrada;
         }
       }
 
