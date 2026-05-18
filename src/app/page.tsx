@@ -1,11 +1,13 @@
 import { db } from '@/db/client';
-import { accounts, transactions, bills, cashFlowMonths, cashFlowEntries } from '@/db/schema';
-import { desc, inArray } from 'drizzle-orm';
+import { accounts, transactions, bills, cashFlowMonths, cashFlowEntries, budgetCategories, budgetLimits } from '@/db/schema';
+import { desc, eq, inArray } from 'drizzle-orm';
 import { KpiGrid } from '@/components/pages/home/kpi-grid';
 import { RecentActivity } from '@/components/pages/home/recent-activity';
 import { CalendarStrip } from '@/components/pages/home/calendar-strip';
 import { CashFlowForecast } from '@/components/pages/home/cashflow-forecast';
 import { CategoryAllocation } from '@/components/pages/home/category-allocation';
+import { BudgetBanner } from '@/components/pages/home/budget-banner';
+import { computeBudgetMonth } from '@/lib/budgets';
 
 export const dynamic = 'force-dynamic';
 
@@ -38,6 +40,23 @@ export default function HomePage() {
         .filter(e => e.date >= todayIso && e.date <= horizonIso)
     : [];
 
+  const monthKey = todayIso.slice(0, 7);
+  const catRows  = db.select().from(budgetCategories).all();
+  const limRows  = db.select().from(budgetLimits).all();
+  const monthRow = db.select().from(cashFlowMonths).where(eq(cashFlowMonths.key, monthKey)).get();
+  const monthEntries = monthRow
+    ? db.select().from(cashFlowEntries).where(eq(cashFlowEntries.monthId, monthRow.id)).all()
+    : [];
+  const homeBudgets = catRows.length
+    ? computeBudgetMonth(monthKey, {
+        categories: catRows,
+        limits: limRows,
+        entries: monthEntries,
+        transactions: allTransactions,
+        prevMonth: undefined,
+      })
+    : null;
+
   const today = new Date();
   const greeting = today.getHours() < 12 ? 'Bom dia' : today.getHours() < 18 ? 'Boa tarde' : 'Boa noite';
   const dateStr = today.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
@@ -50,6 +69,8 @@ export default function HomePage() {
           <div className="sub">{dateStr}</div>
         </div>
       </div>
+
+      <BudgetBanner budgets={homeBudgets} />
 
       <KpiGrid accounts={allAccounts} bills={allBills} transactions={allTransactions} />
 
