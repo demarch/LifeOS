@@ -88,13 +88,14 @@ export function computeBudgetMonth(monthKey: string, input: ComputeBudgetInput):
   const rows = input.categories
     .filter(c => c.isArchived === 0)
     .map<BudgetRow>(cat => {
+      const kind: 'expense' | 'income' = cat.kind === 'income' ? 'income' : 'expense';
       const limit = resolveLimit(cat.id, monthKey, input.limits);
       const carryIn = 0;
 
       let realSpent = 0;
       let plannedFuture = 0;
 
-      if (cat.kind === 'expense') {
+      if (kind === 'expense') {
         for (const t of monthTx) {
           if (t.amount >= 0) continue;
           const effId = effectiveCategoryId(t, { categories: input.categories });
@@ -125,14 +126,14 @@ export function computeBudgetMonth(monthKey: string, input: ComputeBudgetInput):
         name: cat.name,
         color: cat.color,
         icon: cat.icon,
-        kind: cat.kind,
+        kind,
         limit,
         carryIn,
         realSpent,
         plannedFuture,
         total,
         pct,
-        status: statusFor(cat.kind, pct),
+        status: statusFor(kind, pct),
       };
     });
 
