@@ -3,11 +3,13 @@ import { useMemo, useRef } from 'react';
 import { Icon } from '@/components/atoms/icon';
 import { fmt } from '@/lib/fmt';
 import type { ComputedEntry, PlanVsRealRow } from '@/lib/cashflow';
+import type { BudgetCategory } from '@/db/schema';
 
 interface EntriesTableProps {
   entries: ComputedEntry[];
   planVsReal: PlanVsRealRow[];
-  onPatch: (entryId: string, field: 'day' | 'description' | 'entrada' | 'saida', value: string | number) => void;
+  categories: BudgetCategory[];
+  onPatch: (entryId: string, field: 'day' | 'description' | 'entrada' | 'saida' | 'categoryId', value: string | number | null) => void;
   onDelete: (entryId: string) => void;
   onAddRow: () => void;
 }
@@ -18,7 +20,12 @@ const num = (v: unknown): string => {
   return n === 0 ? '' : String(n);
 };
 
-export function EntriesTable({ entries, planVsReal, onPatch, onDelete, onAddRow }: EntriesTableProps) {
+function catColor(categories: BudgetCategory[], id: string | null): string {
+  if (!id) return 'transparent';
+  return categories.find(c => c.id === id)?.color ?? 'transparent';
+}
+
+export function EntriesTable({ entries, planVsReal, categories, onPatch, onDelete, onAddRow }: EntriesTableProps) {
   const tbodyRef = useRef<HTMLTableSectionElement>(null);
 
   const realByDate = useMemo(() => {
@@ -77,6 +84,7 @@ export function EntriesTable({ entries, planVsReal, onPatch, onDelete, onAddRow 
             <th className="col-desc">Descrição</th>
             <th>Entrada</th>
             <th>Saída</th>
+            <th>Categoria</th>
             <th>Diário</th>
             <th>Saldo</th>
             <th>Real (saída)</th>
@@ -87,7 +95,7 @@ export function EntriesTable({ entries, planVsReal, onPatch, onDelete, onAddRow 
         <tbody ref={tbodyRef}>
           {entries.length === 0 ? (
             <tr>
-              <td colSpan={9} style={{ padding: 24, textAlign: 'center', color: 'var(--text-3)' }}>
+              <td colSpan={10} style={{ padding: 24, textAlign: 'center', color: 'var(--text-3)' }}>
                 Nenhum lançamento. Use “+ Lançamento” ou “Auto-popular”.
               </td>
             </tr>
@@ -152,6 +160,19 @@ export function EntriesTable({ entries, planVsReal, onPatch, onDelete, onAddRow 
                       }}
                       onKeyDown={ev => handleKey(ev, idx, 'saida')}
                     />
+                  </td>
+                  <td>
+                    <select
+                      className="cat-chip"
+                      value={e.categoryId ?? ''}
+                      onChange={ev => onPatch(e.id, 'categoryId', ev.target.value || null)}
+                      style={{ borderLeft: `4px solid ${catColor(categories, e.categoryId)}` }}
+                    >
+                      <option value="">—</option>
+                      {categories.filter(c => c.isArchived === 0).map(c => (
+                        <option key={c.id} value={c.id}>{c.icon} {c.name}</option>
+                      ))}
+                    </select>
                   </td>
                   <td>
                     <span className={`cell-static mask cell-amt ${e.diario > 0 ? 'positive' : e.diario < 0 ? 'negative' : 'neutral'}`} style={{ textAlign: 'right', display: 'block' }}>

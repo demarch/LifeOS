@@ -312,6 +312,7 @@ export function CashFlowShell({
             <EntriesTable
               entries={computed}
               planVsReal={planVsRealRows}
+              categories={budgetCategories}
               onPatch={patchEntry}
               onDelete={deleteEntry}
               onAddRow={addEntry}
