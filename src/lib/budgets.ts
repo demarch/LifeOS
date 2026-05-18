@@ -1,0 +1,146 @@
+import type { BudgetCategory, BudgetLimit, CashFlowEntry, Transaction } from '@/db/schema';
+import { resolveCategoryId as resolveCategoryIdSeed } from '@/lib/budget-seed';
+
+export interface BudgetRow {
+  catId: string;
+  name: string;
+  color: string;
+  icon: string;
+  kind: 'expense' | 'income';
+  limit: number;
+  carryIn: number;
+  realSpent: number;
+  plannedFuture: number;
+  total: number;
+  pct: number;
+  status: 'ok' | 'warning' | 'over';
+}
+
+export interface BudgetMonth {
+  monthKey: string;
+  expense: BudgetRow[];
+  income: BudgetRow[];
+}
+
+export interface ComputeBudgetInput {
+  categories: BudgetCategory[];
+  limits: BudgetLimit[];
+  entries: CashFlowEntry[];
+  transactions: Transaction[];
+  prevMonth?: BudgetMonth;
+  today?: Date;
+}
+
+const MONTH_KEY = /^\d{4}-\d{2}$/;
+
+function prevMonthKey(key: string): string {
+  const [y, m] = key.split('-').map(Number);
+  const d = new Date(y, m - 2, 1);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+}
+
+function resolveLimit(categoryId: string, monthKey: string, limits: BudgetLimit[]): number {
+  const cur = limits.find(l => l.categoryId === categoryId && l.monthKey === monthKey);
+  if (cur) return cur.amount;
+  const prev = limits.find(l => l.categoryId === categoryId && l.monthKey === prevMonthKey(monthKey));
+  return prev?.amount ?? 0;
+}
+
+export interface EffectiveCategoryDeps {
+  matchedEntry?: CashFlowEntry;
+  categories: BudgetCategory[];
+}
+
+export function effectiveCategoryId(tx: Transaction, deps: EffectiveCategoryDeps): string | null {
+  if (deps.matchedEntry?.categoryId) return deps.matchedEntry.categoryId;
+  if (tx.category) {
+    const byCat = resolveCategoryIdSeed(tx.category, deps.categories);
+    if (byCat) return byCat;
+  }
+  if (tx.description) {
+    const byDesc = resolveCategoryIdSeed(tx.description, deps.categories);
+    if (byDesc) return byDesc;
+  }
+  return deps.categories.find(c => c.name.toLowerCase() === 'outros')?.id ?? null;
+}
+
+function statusFor(kind: 'expense' | 'income', pct: number): 'ok' | 'warning' | 'over' {
+  if (kind === 'expense') {
+    if (pct >= 1) return 'over';
+    if (pct >= 0.8) return 'warning';
+    return 'ok';
+  }
+  if (pct >= 1) return 'ok';
+  if (pct >= 0.8) return 'warning';
+  return 'over';
+}
+
+export function computeBudgetMonth(monthKey: string, input: ComputeBudgetInput): BudgetMonth {
+  if (!MONTH_KEY.test(monthKey)) {
+    return { monthKey, expense: [], income: [] };
+  }
+  const today = input.today ?? new Date();
+  const todayKey = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+
+  const monthTx = input.transactions.filter(t => t.date.startsWith(monthKey) && t.type !== 'transfer');
+  const monthEntries = input.entries.filter(e => e.date.startsWith(monthKey));
+
+  const rows = input.categories
+    .filter(c => c.isArchived === 0)
+    .map<BudgetRow>(cat => {
+      const limit = resolveLimit(cat.id, monthKey, input.limits);
+      const carryIn = 0;
+
+      let realSpent = 0;
+      let plannedFuture = 0;
+
+      if (cat.kind === 'expense') {
+        for (const t of monthTx) {
+          if (t.amount >= 0) continue;
+          const effId = effectiveCategoryId(t, { categories: input.categories });
+          if (effId === cat.id) realSpent += Math.abs(t.amount);
+        }
+        for (const e of monthEntries) {
+          if (e.categoryId !== cat.id) continue;
+          if (e.date >= todayKey) plannedFuture += e.saida;
+        }
+      } else {
+        for (const t of monthTx) {
+          if (t.amount <= 0) continue;
+          const effId = effectiveCategoryId(t, { categories: input.categories });
+          if (effId === cat.id) realSpent += t.amount;
+        }
+        for (const e of monthEntries) {
+          if (e.categoryId !== cat.id) continue;
+          if (e.date >= todayKey) plannedFuture += e.entrada;
+        }
+      }
+
+      const total = realSpent + plannedFuture;
+      const denom = Math.max(1, limit + carryIn);
+      const pct = total / denom;
+
+      return {
+        catId: cat.id,
+        name: cat.name,
+        color: cat.color,
+        icon: cat.icon,
+        kind: cat.kind,
+        limit,
+        carryIn,
+        realSpent,
+        plannedFuture,
+        total,
+        pct,
+        status: statusFor(cat.kind, pct),
+      };
+    });
+
+  return {
+    monthKey,
+    expense: rows.filter(r => r.kind === 'expense'),
+    income:  rows.filter(r => r.kind === 'income'),
+  };
+}
+
+export { resolveCategoryIdSeed as resolveCategoryId };
