@@ -38,13 +38,29 @@ export default function FluxoPage({ searchParams }: FluxoPageProps) {
   const categories = db.select().from(budgetCategories).all();
   const limits     = db.select().from(budgetLimits).all();
 
+  const prevKey = (() => {
+    const [y, m] = focusKey.split('-').map(Number);
+    const d = new Date(y, m - 2, 1);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+  })();
+
+  const initialPrevBudget = categories.length
+    ? computeBudgetMonth(prevKey, {
+        categories,
+        limits,
+        entries,
+        transactions: realTx,
+        prevMonth: undefined,
+      })
+    : null;
+
   const initialBudgets = categories.length
     ? computeBudgetMonth(focusKey, {
         categories,
         limits,
         entries,
         transactions: realTx,
-        prevMonth: undefined,
+        prevMonth: initialPrevBudget ?? undefined,
       })
     : null;
 
@@ -62,6 +78,7 @@ export default function FluxoPage({ searchParams }: FluxoPageProps) {
         realTransactions={realTx}
         initialMonthId={initialMonthId}
         initialBudgets={initialBudgets}
+        initialPrevBudget={initialPrevBudget}
         budgetCategories={categories}
         budgetLimits={limits}
       />

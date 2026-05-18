@@ -87,10 +87,10 @@ export function computeBudgetMonth(monthKey: string, input: ComputeBudgetInput):
 
   const matched = matchBillSubEntries(monthEntries, monthTx);
   const matchedEntryByTxId = new Map<string, CashFlowEntry>();
-  for (const [entryId, txId] of matched) {
+  matched.forEach((txId, entryId) => {
     const e = monthEntries.find(x => x.id === entryId);
     if (e) matchedEntryByTxId.set(txId, e);
-  }
+  });
 
   const rows = input.categories
     .filter(c => c.isArchived === 0)

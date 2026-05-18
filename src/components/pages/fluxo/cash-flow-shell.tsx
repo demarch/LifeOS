@@ -25,6 +25,7 @@ interface CashFlowShellProps {
   realTransactions: Transaction[];
   initialMonthId?: string | null;
   initialBudgets: BudgetMonth | null;
+  initialPrevBudget: BudgetMonth | null;
   budgetCategories: BudgetCategory[];
   budgetLimits: BudgetLimit[];
 }
@@ -35,6 +36,7 @@ export function CashFlowShell({
   realTransactions,
   initialMonthId,
   initialBudgets,
+  initialPrevBudget,
   budgetCategories,
   budgetLimits,
 }: CashFlowShellProps) {
@@ -86,8 +88,9 @@ export function CashFlowShell({
       limits: budgetLimits,
       entries: currentEntries,
       transactions: currentRealTx,
+      prevMonth: initialPrevBudget ?? undefined,
     });
-  }, [currentMonth, currentEntries, currentRealTx, budgetCategories, budgetLimits, initialBudgets]);
+  }, [currentMonth, currentEntries, currentRealTx, budgetCategories, budgetLimits, initialBudgets, initialPrevBudget]);
 
   const globalAgg = useMemo(() => {
     let entradas = 0;
