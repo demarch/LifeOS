@@ -1013,3 +1013,12 @@ body[data-privacy="on"] .kpi:hover .mask { filter: blur(0); }
   padding: 2px 6px; border-radius: 4px; border: 1px solid var(--line);
   background: var(--bg-2); color: var(--text-0); font-size: 12px;
 }
+
+/* Budget bar status tiers (Slice 4) */
+.budget-bar--ok      .budget-bar-real { background: var(--good); }
+.budget-bar--warning .budget-bar-real { background: var(--warn); }
+.budget-bar--over    .budget-bar-real { background: var(--danger); }
+
+.budget-bar--ok      .budget-bar-planned { background: repeating-linear-gradient(45deg, var(--good)   0 4px, transparent 4px 8px); }
+.budget-bar--warning .budget-bar-planned { background: repeating-linear-gradient(45deg, var(--warn)   0 4px, transparent 4px 8px); }
+.budget-bar--over    .budget-bar-planned { background: repeating-linear-gradient(45deg, var(--danger) 0 4px, transparent 4px 8px); }
