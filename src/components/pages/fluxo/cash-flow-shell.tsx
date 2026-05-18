@@ -1,5 +1,5 @@
 'use client';
-import { useMemo, useState, useTransition } from 'react';
+import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import { Icon } from '@/components/atoms/icon';
 import { showToast } from '@/lib/toast';
 import {
@@ -91,6 +91,33 @@ export function CashFlowShell({
       prevMonth: initialPrevBudget ?? undefined,
     });
   }, [currentMonth, currentEntries, currentRealTx, budgetCategories, budgetLimits, initialBudgets, initialPrevBudget]);
+
+  const lastStatusRef = useRef<Map<string, 'ok' | 'warning' | 'over'>>(new Map());
+  const sessionMonthRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!budgets || !currentMonth) return;
+
+    if (sessionMonthRef.current !== currentMonth.id) {
+      sessionMonthRef.current = currentMonth.id;
+      const seed = new Map<string, 'ok' | 'warning' | 'over'>();
+      for (const r of [...budgets.expense, ...budgets.income]) seed.set(r.catId, r.status);
+      lastStatusRef.current = seed;
+      return;
+    }
+
+    const RANK = { ok: 0, warning: 1, over: 2 } as const;
+    for (const r of [...budgets.expense, ...budgets.income]) {
+      const prev = lastStatusRef.current.get(r.catId) ?? 'ok';
+      if (RANK[r.status] > RANK[prev]) {
+        const msg = r.kind === 'expense'
+          ? (r.status === 'over' ? `${r.name} estourou o orçamento` : `${r.name} atingiu 80%`)
+          : (r.status === 'over' ? `${r.name} abaixo da meta` : `${r.name} próximo do mínimo`);
+        showToast(msg, r.status === 'over' ? 'error' : 'info');
+      }
+      lastStatusRef.current.set(r.catId, r.status);
+    }
+  }, [budgets, currentMonth]);
 
   const globalAgg = useMemo(() => {
     let entradas = 0;
