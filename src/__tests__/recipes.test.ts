@@ -92,6 +92,10 @@ describe('addRecipeToList', () => {
     expect(activeItems()).toHaveLength(2);
   });
 
+  it('lança erro quando a receita não existe', () => {
+    expect(() => addRecipeToList('nope')).toThrow(/recipe not found/);
+  });
+
   it('escala qty pelo fator de porção', () => {
     seedBase('bli_frango', 'Frango', 'g');
     seedRecipe('rec_x', 4);

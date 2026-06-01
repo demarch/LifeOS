@@ -10,7 +10,10 @@ export function addRecipeToList(recipeId: string, targetServings?: number): AddT
   const recipe = db.select().from(recipes).where(eq(recipes.id, recipeId)).get();
   if (!recipe) throw new Error(`recipe not found: ${recipeId}`);
 
-  const factor = targetServings && recipe.servings > 0
+  // Scale ingredient quantities to the requested number of servings.
+  // Non-positive or missing targetServings (or a recipe with no base servings)
+  // falls back to the recipe's base portion (factor 1).
+  const factor = targetServings != null && targetServings > 0 && recipe.servings > 0
     ? targetServings / recipe.servings
     : 1;
 
