@@ -18,6 +18,7 @@ vi.mock('@/db/client', async () => {
 
 import { POST as createRecipe, GET as listRecipes } from '@/app/api/recipes/route';
 import { GET as getRecipe, PUT as putRecipe, DELETE as delRecipe } from '@/app/api/recipes/[id]/route';
+import { POST as toList } from '@/app/api/recipes/[id]/to-list/route';
 
 const getSqlite = (): DBType =>
   (globalThis as unknown as { __testSqlite2: DBType }).__testSqlite2;
@@ -77,6 +78,23 @@ describe('recipes API', () => {
   it('GET de id inexistente retorna 404', async () => {
     const det = await getRecipe(new Request('http://t'), { params: { id: 'nope' } });
     expect(det.status).toBe(404);
+  });
+
+  it('POST to-list injeta ingredientes na lista ativa', async () => {
+    const { id } = await (await createRecipe(reqJson({
+      name: 'X', servings: 2, instructions: 'p',
+      ingredients: [{ baseListItemId: 'bli_alho', qty: 2, unit: 'dentes' }],
+    }))).json();
+
+    const r = await toList(
+      new Request('http://t', { method: 'POST', body: JSON.stringify({ targetServings: 4 }) }),
+      { params: { id } });
+    expect(r.status).toBe(200);
+    const summary = await r.json();
+    expect(summary).toEqual({ added: 1, merged: 0 });
+
+    const items = getSqlite().prepare('SELECT qty FROM shopping_items').all() as { qty: number }[];
+    expect(items[0].qty).toBe(4); // 2 * (4/2)
   });
 
   it('DELETE remove a receita e seus ingredientes', async () => {
