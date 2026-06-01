@@ -9,7 +9,9 @@
     "test": "vitest",
     "test:run": "vitest run",
     "db:push": "drizzle-kit push",
-    "migrate:budgets": "tsx scripts/migrate-budgets.ts"
+    "migrate:budgets": "tsx scripts/migrate-budgets.ts",
+    "migrate:recipes": "tsx scripts/migrate-recipes.ts",
+    "seed:recipes": "tsx scripts/seed-recipes.ts"
   },
   "dependencies": {
     "better-sqlite3": "^12.9.0",
