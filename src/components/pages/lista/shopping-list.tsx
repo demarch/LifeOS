@@ -54,7 +54,7 @@ export function ShoppingList({ initialItems, onCloseSessionRef }: ShoppingListPr
     setItems(xs => [...xs, {
       id, name, category: draftCat, qty: draftQty,
       isRecurring: 0, isChecked: 0,
-      baseListItemId: null,
+      baseListItemId: null, unit: null,
       createdAt: Math.floor(Date.now() / 1000),
     }]);
     setDraft('');

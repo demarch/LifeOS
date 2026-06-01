@@ -26,6 +26,7 @@ export function BaseList({ initialItems }: BaseListProps) {
     const { id } = await res.json();
     setItems(xs => [...xs, {
       id, name, category: draftCat, defaultQty: draftQty,
+      unit: null,
       createdAt: Math.floor(Date.now() / 1000),
     }]);
     setDraft('');
