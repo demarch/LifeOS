@@ -33,7 +33,7 @@ export function RecipeForm({ id, onSaved }: RecipeFormProps) {
     fetch('/api/shopping/base')
       .then(r => r.json())
       .then((data: BaseListItem[]) => setCatalog(data))
-      .catch(() => {});
+      .catch(() => showToast('Erro ao carregar catálogo', 'error'));
   }, []);
 
   // Prefill form when editing

@@ -82,6 +82,7 @@ export function RecipeDetail({ id }: RecipeDetailProps) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ targetServings }),
       });
+      if (!res.ok) throw new Error('Falha ao adicionar');
       const s = await res.json();
       showToast(`${s.added} adicionados, ${s.merged} somados na lista`, 'success');
     } catch {
