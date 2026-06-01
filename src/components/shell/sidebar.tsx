@@ -11,6 +11,7 @@ const NAV = [
   { href: '/contas',       label: 'Contas',         icon: 'calendar' },
   { href: '/assinaturas',  label: 'Assinaturas',    icon: 'repeat'   },
   { href: '/lista',        label: 'Lista',          icon: 'cart'     },
+  { href: '/receitas',     label: 'Receitas',       icon: 'utensils' },
 ];
 
 interface SidebarProps {

@@ -30,6 +30,7 @@ export function Icon({ name, size = 16, color = 'currentColor' }: IconProps) {
     download:  <><path d="M12 4v12M6 12l6 6 6-6M4 20h16" {...s} /></>,
     trending:  <><path d="M3 17l6-6 4 4 8-8" {...s} /><path d="M14 7h7v7" {...s} /></>,
     close:     <><path d="M6 6l12 12M18 6L6 18" {...s} /></>,
+    utensils:  <><path d="M8 3v6a4 4 0 0 0 4 4 4 4 0 0 0 4-4V3M12 13v8M6 3v4" {...s} /></>,
   };
 
   return (
