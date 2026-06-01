@@ -80,6 +80,7 @@ export const baseListItems = sqliteTable('base_list_items', {
   name:       text('name').notNull(),
   category:   text('category').notNull(),
   defaultQty: integer('default_qty').notNull().default(1),
+  unit:       text('unit'),
   createdAt:  integer('created_at').notNull(),
 });
 
@@ -91,6 +92,7 @@ export const shoppingItems = sqliteTable('shopping_items', {
   isRecurring:    integer('is_recurring').notNull().default(0),
   isChecked:      integer('is_checked').notNull().default(0),
   baseListItemId: text('base_list_item_id').references(() => baseListItems.id),
+  unit:           text('unit'),
   createdAt:      integer('created_at').notNull(),
 });
 
@@ -108,6 +110,24 @@ export const shoppingSessionItems = sqliteTable('shopping_session_items', {
   category:       text('category').notNull(),
   qty:            integer('qty').notNull().default(1),
   baseListItemId: text('base_list_item_id').references(() => baseListItems.id),
+});
+
+export const recipes = sqliteTable('recipes', {
+  id:           text('id').primaryKey(),
+  name:         text('name').notNull(),
+  servings:     integer('servings').notNull().default(1),
+  instructions: text('instructions').notNull(),
+  notes:        text('notes'),
+  createdAt:    integer('created_at').notNull(),
+});
+
+export const recipeIngredients = sqliteTable('recipe_ingredients', {
+  id:             text('id').primaryKey(),
+  recipeId:       text('recipe_id').notNull().references(() => recipes.id),
+  baseListItemId: text('base_list_item_id').notNull().references(() => baseListItems.id),
+  qty:            real('qty').notNull(),
+  unit:           text('unit').notNull(),
+  createdAt:      integer('created_at').notNull(),
 });
 
 export const syncLog = sqliteTable('sync_log', {
@@ -195,3 +215,5 @@ export type QuoteCacheEntry   = typeof quotesCache.$inferSelect;
 export type PortfolioSnapshot = typeof portfolioSnapshots.$inferSelect;
 export type BudgetCategory = typeof budgetCategories.$inferSelect;
 export type BudgetLimit    = typeof budgetLimits.$inferSelect;
+export type Recipe            = typeof recipes.$inferSelect;
+export type RecipeIngredient  = typeof recipeIngredients.$inferSelect;

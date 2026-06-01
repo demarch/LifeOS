@@ -15,7 +15,8 @@ CREATE TABLE `base_list_items` (
 	`name` text NOT NULL,
 	`category` text NOT NULL,
 	`default_qty` integer DEFAULT 1 NOT NULL,
-	`created_at` integer NOT NULL
+	`created_at` integer NOT NULL,
+	`unit` text
 );
 CREATE TABLE `bills` (
 	`id` text PRIMARY KEY NOT NULL,
@@ -81,7 +82,8 @@ CREATE TABLE `shopping_items` (
 	`is_checked` integer DEFAULT 0 NOT NULL,
 	`created_at` integer NOT NULL,
 	`qty` integer DEFAULT 1 NOT NULL,
-	`base_list_item_id` text
+	`base_list_item_id` text,
+	`unit` text
 );
 CREATE TABLE `shopping_session_items` (
 	`id` text PRIMARY KEY NOT NULL,
@@ -136,3 +138,21 @@ CREATE UNIQUE INDEX `cash_flow_months_key_unique` ON `cash_flow_months` (`key`);
 CREATE UNIQUE INDEX `transactions_pluggy_id_unique` ON `transactions` (`pluggy_id`);
 CREATE UNIQUE INDEX `budget_categories_name_unique` ON `budget_categories` (`name` COLLATE NOCASE);
 CREATE UNIQUE INDEX `budget_limits_cat_month_unique` ON `budget_limits` (`category_id`,`month_key`);
+CREATE TABLE `recipes` (
+	`id` text PRIMARY KEY NOT NULL,
+	`name` text NOT NULL,
+	`servings` integer DEFAULT 1 NOT NULL,
+	`instructions` text NOT NULL,
+	`notes` text,
+	`created_at` integer NOT NULL
+);
+CREATE TABLE `recipe_ingredients` (
+	`id` text PRIMARY KEY NOT NULL,
+	`recipe_id` text NOT NULL,
+	`base_list_item_id` text NOT NULL,
+	`qty` real NOT NULL,
+	`unit` text NOT NULL,
+	`created_at` integer NOT NULL,
+	FOREIGN KEY (`recipe_id`) REFERENCES `recipes`(`id`) ON UPDATE no action ON DELETE no action,
+	FOREIGN KEY (`base_list_item_id`) REFERENCES `base_list_items`(`id`) ON UPDATE no action ON DELETE no action
+);
